@@ -7,10 +7,16 @@ const NAV_LINKS = [
   { label: 'Catalog', href: '#catalog' },
   { label: 'Reading Paths', href: '#paths' },
   { label: 'Reader Vault', href: '#vault' },
+  { label: 'Dispatch (Paid)', href: '/dispatch' },
   { label: 'Notify Me', href: '#notify' },
 ];
 
-export function Navbar() {
+interface NavbarProps {
+  onNavigate?: (path: string) => void;
+  isDispatchView?: boolean;
+}
+
+export function Navbar({ onNavigate, isDispatchView = false }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -23,6 +29,15 @@ export function Navbar() {
   const handleNavClick = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
     setMobileOpen(false);
+    if (href === '/dispatch') {
+      onNavigate?.('/dispatch');
+      return;
+    }
+    if (isDispatchView && onNavigate) {
+      onNavigate('/');
+      setTimeout(() => scrollToSection(href), 80);
+      return;
+    }
     scrollToSection(href);
   };
 
