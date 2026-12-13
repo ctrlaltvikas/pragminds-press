@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Mail,
   CheckCircle2,
@@ -9,7 +9,16 @@ import {
   Building2,
   FileText,
   Sparkles,
+  X,
 } from 'lucide-react';
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+  }
+}
+
+type PlanKey = 'individual_monthly' | 'individual_annual' | 'team_monthly' | 'team_annual';
 
 interface DispatchPageProps {
   onBackToPress: () => void;
@@ -17,13 +26,100 @@ interface DispatchPageProps {
 
 export function DispatchPage({ onBackToPress }: DispatchPageProps) {
   const [billing, setBilling] = useState<'monthly' | 'annual'>('monthly');
+  const [checkoutPlan, setCheckoutPlan] = useState<{
+    key: PlanKey;
+    label: string;
+    price: string;
+  } | null>(null);
+  const [subscriber, setSubscriber] = useState({ name: '', email: '', organization: '' });
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [subscribedBanner, setSubscribedBanner] = useState(false);
 
-  const individualUrl =
-    (import.meta.env.VITE_RAZORPAY_INDIVIDUAL_URL as string | undefined) ||
-    'mailto:contact@pragminds.dev?subject=Subscribe%20to%20The%20Pragminds%20Dispatch%20(Individual)';
-  const institutionalUrl =
-    (import.meta.env.VITE_RAZORPAY_INSTITUTIONAL_URL as string | undefined) ||
-    'mailto:contact@pragminds.dev?subject=Subscribe%20to%20The%20Pragminds%20Dispatch%20(Institutional%20Desk)';
+  const openCheckoutModal = (tier: 'individual' | 'team') => {
+    setErrorMsg('');
+    if (tier === 'individual') {
+      setCheckoutPlan({
+        key: billing === 'monthly' ? 'individual_monthly' : 'individual_annual',
+        label:
+          billing === 'monthly'
+            ? 'Individual Executive (Monthly)'
+            : 'Individual Executive (Annual)',
+        price: billing === 'monthly' ? '₹999 / month' : '₹9,999 / year',
+      });
+    } else {
+      setCheckoutPlan({
+        key: billing === 'monthly' ? 'team_monthly' : 'team_annual',
+        label:
+          billing === 'monthly'
+            ? 'Team & Leadership Desk (Monthly)'
+            : 'Team & Leadership Desk (Annual)',
+        price: billing === 'monthly' ? '₹4,999 / month' : '₹49,999 / year',
+      });
+    }
+  };
+
+  const handleStartSubscription = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!checkoutPlan) return;
+    setLoading(true);
+    setErrorMsg('');
+
+    try {
+      const res = await fetch('/api/create-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          planKey: checkoutPlan.key,
+          name: subscriber.name,
+          email: subscriber.email,
+          organization: subscriber.organization,
+        }),
+      });
+      const data = (await res.json()) as {
+        subscriptionId?: string;
+        keyId?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.subscriptionId || !data.keyId) {
+        setErrorMsg(
+          data.error ||
+            'Checkout is not configured yet. Please email contact@pragminds.dev to subscribe.'
+        );
+        setLoading(false);
+        return;
+      }
+
+      if (!window.Razorpay) {
+        setErrorMsg('Razorpay Checkout failed to load. Please refresh and try again.');
+        setLoading(false);
+        return;
+      }
+
+      const rzp = new window.Razorpay({
+        key: data.keyId,
+        subscription_id: data.subscriptionId,
+        name: 'Pragminds Technologies LLP',
+        description: `The Pragminds Dispatch — ${checkoutPlan.label}`,
+        prefill: {
+          name: subscriber.name,
+          email: subscriber.email,
+        },
+        theme: { color: '#0F172A' },
+        handler: () => {
+          setCheckoutPlan(null);
+          setSubscribedBanner(true);
+          setSubscriber({ name: '', email: '', organization: '' });
+        },
+      });
+      rzp.open();
+    } catch {
+      setErrorMsg('Network error starting checkout. Please try again or email contact@pragminds.dev.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="bg-paper-dots min-h-screen pt-28 pb-24">
@@ -36,6 +132,30 @@ export function DispatchPage({ onBackToPress }: DispatchPageProps) {
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Back to Pragminds Press</span>
         </button>
+
+        {subscribedBanner && (
+          <div className="mb-8 flex items-center justify-between gap-4 rounded-2xl border-2 border-emerald-700 bg-emerald-50 p-5">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-700" />
+              <div>
+                <p className="font-bold text-slate-900">
+                  Subscription Confirmed — Welcome to The Pragminds Dispatch!
+                </p>
+                <p className="text-xs text-slate-600">
+                  Check your inbox shortly for your welcome note. Your Monday 7:30 AM IST briefing
+                  starts this week.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSubscribedBanner(false)}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-900"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Hero */}
         <motion.div
@@ -54,8 +174,8 @@ export function DispatchPage({ onBackToPress }: DispatchPageProps) {
           </h1>
           <p className="mt-4 text-lg leading-relaxed text-slate-600">
             Every <span className="font-semibold text-slate-900">Monday at 7:30 AM IST</span>, we
-            deliver one high-signal briefing directly to your inbox—decoding RBI, NABARD, Ministry
-            of Cooperation, DPDP Act, and enterprise IT licensing shifts.{' '}
+            deliver one high-signal briefing directly to your inbox—distilling high-impact shifts
+            across AI, enterprise IT, policy, and digital transformation.{' '}
             <span className="font-semibold text-slate-900">No webapp login. Zero noise.</span>
           </p>
         </motion.div>
@@ -113,7 +233,7 @@ export function DispatchPage({ onBackToPress }: DispatchPageProps) {
                   </span>
                 </div>
                 <p className="mt-2 text-sm text-slate-600">
-                  For bank officers, CXOs, policy makers, and senior IT leaders.
+                  For leaders, officers, builders, and decision-makers.
                 </p>
 
                 <ul className="mt-6 space-y-3 border-t border-slate-200 pt-5 text-sm text-slate-700">
@@ -136,23 +256,22 @@ export function DispatchPage({ onBackToPress }: DispatchPageProps) {
                 </ul>
               </div>
 
-              <a
-                href={individualUrl}
-                target={individualUrl.startsWith('http') ? '_blank' : undefined}
-                rel={individualUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
+              <button
+                type="button"
+                onClick={() => openCheckoutModal('individual')}
                 className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-slate-900 bg-slate-900 px-6 py-3.5 text-sm font-bold text-white shadow-[4px_4px_0px_0px_#D97706] transition-transform hover:-translate-y-0.5 hover:bg-slate-800"
               >
                 <span>Subscribe via Razorpay</span>
                 <ArrowRight className="h-4 w-4" />
-              </a>
+              </button>
             </div>
 
-            {/* Institutional Desk Plan */}
+            {/* Team & Leadership Desk Plan */}
             <div className="flex flex-col justify-between rounded-3xl border-2 border-slate-900 bg-amber-50/70 p-8 shadow-[6px_6px_0px_0px_#0F172A]">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="font-mono-tech text-xs font-bold text-amber-800 uppercase">
-                    Institutional / Board Desk
+                    Team &amp; Leadership Desk
                   </span>
                   <Building2 className="h-5 w-5 text-amber-700" />
                 </div>
@@ -166,13 +285,13 @@ export function DispatchPage({ onBackToPress }: DispatchPageProps) {
                   </span>
                 </div>
                 <p className="mt-2 text-sm text-slate-600">
-                  For Bank Boards, NBFC Risk Teams, Cooperative Federations &amp; IT Departments.
+                  Keep up to 10 leaders, officers, and builders aligned every Monday morning.
                 </p>
 
                 <ul className="mt-6 space-y-3 border-t border-amber-200 pt-5 text-sm text-slate-700">
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                    <span>Up to 10 executive &amp; officer inboxes included</span>
+                    <span>Up to 10 executive &amp; team inboxes included</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
@@ -189,15 +308,14 @@ export function DispatchPage({ onBackToPress }: DispatchPageProps) {
                 </ul>
               </div>
 
-              <a
-                href={institutionalUrl}
-                target={institutionalUrl.startsWith('http') ? '_blank' : undefined}
-                rel={institutionalUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
+              <button
+                type="button"
+                onClick={() => openCheckoutModal('team')}
                 className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-slate-900 bg-amber-400 px-6 py-3.5 text-sm font-bold text-slate-900 shadow-[4px_4px_0px_0px_#0F172A] transition-transform hover:-translate-y-0.5"
               >
-                <span>Subscribe Institutional Desk</span>
+                <span>Subscribe Team Desk</span>
                 <ArrowRight className="h-4 w-4" />
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -284,6 +402,99 @@ export function DispatchPage({ onBackToPress }: DispatchPageProps) {
           </div>
         </div>
       </div>
+
+      {/* Dynamic Razorpay Checkout Modal */}
+      <AnimatePresence>
+        {checkoutPlan && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setCheckoutPlan(null)}
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.97 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl border-2 border-slate-900 bg-[#FAF9F5] p-7 shadow-[10px_10px_0px_0px_#0F172A]"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+                <div>
+                  <p className="font-mono-tech text-[11px] font-bold text-amber-800 uppercase">
+                    {checkoutPlan.price}
+                  </p>
+                  <h3 className="mt-1 font-editorial text-xl font-bold text-slate-900">
+                    {checkoutPlan.label}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCheckoutPlan(null)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:border-slate-900"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleStartSubscription} className="mt-5 space-y-4">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={subscriber.name}
+                    onChange={(e) => setSubscriber({ ...subscriber, name: e.target.value })}
+                    placeholder="John Snow"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Delivery Email *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={subscriber.email}
+                    onChange={(e) => setSubscriber({ ...subscriber, email: e.target.value })}
+                    placeholder="you@company.com"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Organization (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={subscriber.organization}
+                    onChange={(e) =>
+                      setSubscriber({ ...subscriber, organization: e.target.value })
+                    }
+                    placeholder="Bank / Company / Department"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900"
+                  />
+                </div>
+
+                {errorMsg && <p className="text-xs font-medium text-rose-600">{errorMsg}</p>}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-slate-900 bg-slate-900 px-5 py-3 text-sm font-bold text-white shadow-[3px_3px_0px_0px_#D97706] hover:bg-slate-800 disabled:opacity-60"
+                >
+                  <span>{loading ? 'Opening Razorpay...' : 'Proceed to Razorpay Checkout'}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -17,6 +17,10 @@ interface Env {
   RAZORPAY_WEBHOOK_SECRET?: string;
   RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
+  RAZORPAY_PLAN_INDIVIDUAL_MONTHLY?: string;
+  RAZORPAY_PLAN_INDIVIDUAL_ANNUAL?: string;
+  RAZORPAY_PLAN_TEAM_MONTHLY?: string;
+  RAZORPAY_PLAN_TEAM_ANNUAL?: string;
   RESEND_API_KEY?: string;
   RESEND_AUDIENCE_ID?: string;
   ADMIN_VIEW_TOKEN?: string;
@@ -92,6 +96,71 @@ async function sendWelcomeEmail(env: Env, email: string, name: string) {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+
+    // 0. Create Razorpay Subscription dynamically for Checkout
+    if (url.pathname === '/api/create-subscription' && request.method === 'POST') {
+      if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
+        return new Response(
+          JSON.stringify({ error: 'Razorpay credentials not configured on server' }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const body = (await request.json()) as {
+        planKey?: string;
+        name?: string;
+        email?: string;
+        organization?: string;
+      };
+
+      const planMap: Record<string, { planId?: string; totalCount: number }> = {
+        individual_monthly: { planId: env.RAZORPAY_PLAN_INDIVIDUAL_MONTHLY, totalCount: 120 },
+        individual_annual: { planId: env.RAZORPAY_PLAN_INDIVIDUAL_ANNUAL, totalCount: 10 },
+        team_monthly: { planId: env.RAZORPAY_PLAN_TEAM_MONTHLY, totalCount: 120 },
+        team_annual: { planId: env.RAZORPAY_PLAN_TEAM_ANNUAL, totalCount: 10 },
+      };
+
+      const selected = body.planKey ? planMap[body.planKey] : undefined;
+      if (!selected?.planId) {
+        return new Response(
+          JSON.stringify({ error: 'Selected plan ID is not configured' }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const auth = btoa(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`);
+      const rzpRes = await fetch('https://api.razorpay.com/v1/subscriptions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${auth}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          plan_id: selected.planId,
+          total_count: selected.totalCount,
+          customer_notify: 1,
+          notes: {
+            name: body.name || '',
+            email: body.email || '',
+            organization: body.organization || '',
+            planKey: body.planKey || '',
+          },
+        }),
+      });
+
+      const rzpData = (await rzpRes.json()) as { id?: string; error?: { description?: string } };
+      if (!rzpRes.ok || !rzpData.id) {
+        return new Response(
+          JSON.stringify({ error: rzpData.error?.description || 'Failed to create subscription' }),
+          { status: 502, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({ subscriptionId: rzpData.id, keyId: env.RAZORPAY_KEY_ID }),
+        { headers: { 'Content-Type': 'application/json' } }
+      );
+    }
 
     // 1. Razorpay Subscription Webhook
     if (url.pathname === '/api/razorpay-webhook' && request.method === 'POST') {
