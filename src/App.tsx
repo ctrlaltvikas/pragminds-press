@@ -54,7 +54,7 @@ export default function App() {
           <DispatchPage onBackToPress={() => navigate('/')} />
         ) : (
           <>
-            <Hero />
+            <Hero onOpenDispatch={() => navigate('/dispatch')} />
             <BookCatalog onPreview={setPreviewBook} onNotify={handleNotify} />
             <ReadingPaths onPreview={setPreviewBook} />
             <NotifySection selectedBook={selectedBookForNotify} />

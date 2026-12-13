@@ -1,8 +1,12 @@
 import { motion } from 'framer-motion';
-import { ArrowRight, BookOpen, Bell, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, Mail, CheckCircle2, Sparkles } from 'lucide-react';
 import { scrollToSection } from '../utils/smoothScroll';
 
-export function Hero() {
+interface HeroProps {
+  onOpenDispatch: () => void;
+}
+
+export function Hero({ onOpenDispatch }: HeroProps) {
   return (
     <section className="bg-paper-dots relative border-b-2 border-slate-900 pt-32 pb-20 lg:pt-36 lg:pb-24">
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 lg:grid-cols-12">
@@ -11,10 +15,10 @@ export function Hero() {
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
-            className="mb-6 inline-flex items-center gap-2 rounded-full border border-slate-900/20 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 shadow-sm"
+            className="mb-6 inline-flex items-center gap-2 rounded-full border-2 border-slate-900 bg-amber-400 px-4 py-1.5 text-xs font-bold text-slate-900 shadow-[2px_2px_0px_0px_#0F172A]"
           >
-            <BookOpen className="h-3.5 w-3.5 text-amber-600" />
-            <span>Pragminds Press &bull; Flagship Monographs (Coming Soon)</span>
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>NOW LIVE &bull; The Pragminds Dispatch (Weekly Paid Briefing)</span>
           </motion.div>
 
           <motion.h1
@@ -45,28 +49,25 @@ export function Hero() {
             transition={{ duration: 0.5, delay: 0.3 }}
             className="mt-9 flex flex-wrap items-center gap-4"
           >
+            <button
+              type="button"
+              onClick={onOpenDispatch}
+              className="group inline-flex items-center gap-2.5 rounded-full border-2 border-slate-900 bg-slate-900 px-7 py-4 text-sm font-bold text-white shadow-[5px_5px_0px_0px_#D97706] transition-transform hover:-translate-y-0.5 hover:bg-slate-800"
+            >
+              <Mail className="h-4 w-4 text-amber-400" />
+              <span>Subscribe to Dispatch (₹999/mo)</span>
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </button>
+
             <a
               href="#catalog"
               onClick={(e) => {
                 e.preventDefault();
                 scrollToSection('#catalog');
               }}
-              className="group inline-flex items-center gap-2.5 rounded-full border-2 border-slate-900 bg-slate-900 px-7 py-3.5 text-sm font-semibold text-white shadow-[4px_4px_0px_0px_#D97706] transition-transform hover:-translate-y-0.5 hover:bg-slate-800"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-slate-900 bg-white px-6 py-4 text-sm font-bold text-slate-900 transition-colors hover:bg-amber-50"
             >
-              <span>Explore Flagship Catalog</span>
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </a>
-
-            <a
-              href="#notify"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('#notify');
-              }}
-              className="inline-flex items-center gap-2 rounded-full border-2 border-slate-900 bg-amber-400 px-7 py-3.5 text-sm font-bold text-slate-900 transition-transform hover:-translate-y-0.5"
-            >
-              <Bell className="h-4 w-4" />
-              <span>Notify Me on Launch</span>
+              <span>Explore Upcoming Books</span>
             </a>
           </motion.div>
 

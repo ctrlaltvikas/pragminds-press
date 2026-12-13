@@ -90,12 +90,12 @@ export function Navbar({ onNavigate, isDispatchView = false }: NavbarProps) {
 
         <div className="hidden items-center gap-3 md:flex">
           <a
-            href="#notify"
-            onClick={(e) => handleNavClick(e, '#notify')}
-            className="inline-flex items-center gap-2 rounded-full border-2 border-slate-900 bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-[3px_3px_0px_0px_#D97706] transition-transform hover:-translate-y-0.5 hover:bg-slate-800"
+            href="/dispatch"
+            onClick={(e) => handleNavClick(e, '/dispatch')}
+            className="inline-flex items-center gap-2 rounded-full border-2 border-slate-900 bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-900 shadow-[3px_3px_0px_0px_#0F172A] transition-transform hover:-translate-y-0.5"
           >
-            <Bell className="h-4 w-4 text-amber-400" />
-            <span>Join Launch List</span>
+            <Bell className="h-4 w-4 text-slate-900" />
+            <span>Subscribe to Dispatch</span>
           </a>
         </div>
 
@@ -128,6 +128,13 @@ export function Navbar({ onNavigate, isDispatchView = false }: NavbarProps) {
                   {link.label}
                 </a>
               ))}
+              <a
+                href="/dispatch"
+                onClick={(e) => handleNavClick(e, '/dispatch')}
+                className="mt-1 rounded-lg border-2 border-slate-900 bg-amber-400 px-3 py-2.5 text-center text-sm font-bold text-slate-900"
+              >
+                Subscribe to Dispatch
+              </a>
               <a
                 href="https://www.pragminds.dev/"
                 className="rounded-lg px-3 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-50"
